@@ -274,3 +274,33 @@ def test_toolkit_propagation():
     assert isinstance(func, Function)
     assert func.approval_type == "required"
     assert func.requires_confirmation is True
+
+
+# =============================================================================
+# Test 11: @approval on a plain callable survives Toolkit registration
+# =============================================================================
+
+
+def test_toolkit_register_plain_callable_keeps_approval():
+    """A plain callable stamped by @approval keeps its approval metadata when it
+    is registered through Toolkit(tools=[...]) or Toolkit.register()."""
+
+    @approval
+    def delete_record(record_id: str) -> str:
+        """Delete a record from the database."""
+        return f"deleted {record_id}"
+
+    toolkit = Toolkit(name="records", tools=[delete_record])
+    func = toolkit.functions["delete_record"]
+    assert func.approval_type == "required"
+    assert func.requires_confirmation is True
+
+    @approval(type="audit")
+    def archive_record(record_id: str) -> str:
+        """Archive a record."""
+        return record_id
+
+    other = Toolkit(name="archive")
+    with pytest.raises(ValueError, match="requires at least one HITL flag"):
+        # Audit needs a HITL flag from @tool(); a bare callable has none to inherit.
+        other.register(archive_record)

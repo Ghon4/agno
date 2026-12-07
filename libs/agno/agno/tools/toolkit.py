@@ -325,6 +325,23 @@ class Toolkit:
                 show_result=tool_name in self.show_result_tools or tool_name in self.stop_after_tool_call_tools,
             )
 
+            # Carry over the sentinel @approval stamps on a raw callable, the same way @tool and Agent do.
+            approval_type = getattr(function, "_agno_approval_type", None)
+            if approval_type is not None:
+                f.approval_type = approval_type
+                if approval_type == "required" and not any(
+                    [f.requires_user_input, f.requires_confirmation, f.external_execution]
+                ):
+                    f.requires_confirmation = True
+                elif approval_type == "audit" and not any(
+                    [f.requires_user_input, f.requires_confirmation, f.external_execution]
+                ):
+                    raise ValueError(
+                        "@approval(type='audit') requires at least one HITL flag "
+                        "('requires_confirmation', 'requires_user_input', or 'external_execution') "
+                        "to be set on @tool()."
+                    )
+
             if is_async:
                 self.async_functions[f.name] = f
                 log_debug(f"Async function: {f.name} registered with {self.name}")
